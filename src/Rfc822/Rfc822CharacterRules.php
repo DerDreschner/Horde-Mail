@@ -210,6 +210,8 @@ trait Rfc822CharacterRules
             throw new ParseException('Error parsing domain literal.');
         }
 
+        $literal = '';
+
         while (($chr = $this->curr(true)) !== false) {
             switch ($chr) {
                 case '\\':
@@ -220,10 +222,15 @@ trait Rfc822CharacterRules
 
                 case ']':
                     $this->skipLwsp();
+                    /* IPv4 or IPv6 address (RFC 5321 [4.1.3]). */
+                    if (!filter_var(preg_replace('/^IPv6:/i', '', $literal), FILTER_VALIDATE_IP)) {
+                        throw new ParseException('Error parsing domain literal.');
+                    }
+                    $str .= '[' . $literal . ']';
                     return;
             }
 
-            $str .= $chr;
+            $literal .= $chr;
         }
 
         throw new ParseException('Error parsing domain literal.');

@@ -439,7 +439,29 @@ class Rfc822ParserTest extends TestCase
         $list = $this->parser()->parseAddressList('user@[192.168.1.1]');
         $addr = $list->first();
         $this->assertSame('user', $addr->mailbox);
-        $this->assertSame('192.168.1.1', $addr->host);
+        $this->assertSame('[192.168.1.1]', $addr->host);
+        $this->assertSame('user@[192.168.1.1]', $addr->writeAddress());
+    }
+
+    #[DataProvider('invalidDomainLiteralProvider')]
+    public function testInvalidDomainLiteral(string $literal): void
+    {
+        $list = '<a@' . $literal . '>, b@example.com';
+
+        $this->assertSame(['a', 'b@example.com'], $this->parser()->parseAddressList($list)->bareAddresses());
+
+        $this->expectException(ParseException::class);
+        $this->strictParser()->parseAddressList($list);
+    }
+
+    public static function invalidDomainLiteralProvider(): array
+    {
+        return [
+            ['[example.com]'],
+            ["[192.0.2.1\r\nX-Test: 1]"],
+            ['[192.0.2.1, c@example.com]'],
+            ['[192.0.2]'],
+        ];
     }
 
     public function testIPv6DomainLiteral(): void
@@ -456,7 +478,7 @@ class Rfc822ParserTest extends TestCase
             'Bob <a@example.com>, b@[IPv6:2001:db8::1], c@[IPv6:2001:db8::1] <c@example.com>'
         );
         $this->assertSame(
-            ['a@example.com', 'b@IPv6:2001:db8::1', 'c@example.com'],
+            ['a@example.com', 'b@[IPv6:2001:db8::1]', 'c@example.com'],
             $list->bareAddresses()
         );
     }

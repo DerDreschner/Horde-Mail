@@ -336,9 +336,47 @@ class ParseTest extends TestCase
         );
 
         $this->assertEquals(
-            ['a@example.com', 'b@ipv6:2001:db8::1', 'c@example.com'],
+            ['a@example.com', 'b@[ipv6:2001:db8::1]', 'c@example.com'],
             $ob->bare_addresses
         );
+    }
+
+    public function testParsingAddressLiteral(): void
+    {
+        $ob = $this->rfc822->parseAddressList(
+            'Bob <a@[192.0.2.1]>, b@[IPv6:2001:db8::1]',
+            ['validate' => true]
+        );
+
+        $this->assertEquals('[192.0.2.1]', $ob[0]->host);
+        $this->assertEquals(
+            'Bob <a@[192.0.2.1]>, b@[ipv6:2001:db8::1]',
+            $ob->writeAddress()
+        );
+    }
+
+    #[DataProvider('invalidAddressLiteralProvider')]
+    public function testParsingInvalidAddressLiteral($literal): void
+    {
+        $list = '<a@' . $literal . '>, b@example.com';
+
+        $this->assertEquals(
+            ['a', 'b@example.com'],
+            $this->rfc822->parseAddressList($list)->bare_addresses
+        );
+
+        $this->expectException('Horde_Mail_Exception');
+        $this->rfc822->parseAddressList($list, ['validate' => true]);
+    }
+
+    public static function invalidAddressLiteralProvider(): array
+    {
+        return [
+            ['[example.com]'],
+            ["[192.0.2.1\r\nX-Test: 1]"],
+            ['[192.0.2.1, c@example.com]'],
+            ['[192.0.2]'],
+        ];
     }
 
     public function testLargeParse()
