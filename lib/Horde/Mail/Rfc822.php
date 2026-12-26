@@ -1000,6 +1000,8 @@ class Horde_Mail_Rfc822
             throw new Horde_Mail_Exception('Error parsing domain literal.');
         }
 
+        $literal = '';
+
         while (($chr = $this->_curr(true)) !== false) {
             switch ($chr) {
             case '\\':
@@ -1010,10 +1012,15 @@ class Horde_Mail_Rfc822
 
             case ']':
                 $this->_rfc822SkipLwsp();
+                /* IPv4 or IPv6 address (RFC 5321 [4.1.3]). */
+                if (!filter_var(preg_replace('/^IPv6:/i', '', $literal), FILTER_VALIDATE_IP)) {
+                    throw new Horde_Mail_Exception('Error parsing domain literal.');
+                }
+                $str .= '[' . $literal . ']';
                 return;
             }
 
-            $str .= $chr;
+            $literal .= $chr;
         }
 
         throw new Horde_Mail_Exception('Error parsing domain literal.');
